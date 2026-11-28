@@ -39,7 +39,7 @@ All functions return predefined error types for common failure cases:
 
 | Error | Meaning |
 |-------|---------|
-| `ErrInvalidServiceName` | The service name is empty or contains path separators |
+| `ErrInvalidServiceName` | The service name is empty, dot/parent, starts with a dash, or contains path separators or NUL bytes |
 | `ErrServiceNotFound` | The rc.d script doesn't exist |
 | `ErrExecTimeout` | Context was cancelled before completion |
 | `ErrInsufficientPermissions` | Need root/elevated privileges |
