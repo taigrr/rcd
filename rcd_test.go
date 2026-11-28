@@ -207,6 +207,8 @@ func TestValidateServiceName(t *testing.T) {
 		{name: "hyphen", service: "nginx-worker"},
 		{name: "underscore", service: "postgresql_enable"},
 		{name: "empty", service: "", wantErr: true},
+		{name: "embedded NUL", service: "ssh\x00d", wantErr: true},
+		{name: "trailing NUL", service: "sshd\x00", wantErr: true},
 		{name: "dot", service: ".", wantErr: true},
 		{name: "parent", service: "..", wantErr: true},
 		{name: "leading dash", service: "-v", wantErr: true},
@@ -643,5 +645,34 @@ func TestFindServiceScriptSkipsNonRegularFiles(t *testing.T) {
 	got, err = findServiceScript(name, []string{scriptLinks}, os.Stat)
 	if err != nil || got != scriptLink {
 		t.Fatalf("script symlink lookup = %q, %v; want %q", got, err, scriptLink)
+	}
+}
+
+func TestNULServiceNamePublicAPIs(t *testing.T) {
+	ctx := context.Background()
+	service := "ssh\x00d"
+	opts := Options{}
+	calls := map[string]func() error{
+		"Start":      func() error { return Start(ctx, service, opts) },
+		"Stop":       func() error { return Stop(ctx, service, opts) },
+		"Restart":    func() error { return Restart(ctx, service, opts) },
+		"Enable":     func() error { return Enable(ctx, service, opts) },
+		"Disable":    func() error { return Disable(ctx, service, opts) },
+		"Mask":       func() error { return Mask(ctx, service, opts) },
+		"Unmask":     func() error { return Unmask(ctx, service, opts) },
+		"Reload":     func() error { return Reload(ctx, service, opts) },
+		"Status":     func() error { _, err := Status(ctx, service, opts); return err },
+		"IsActive":   func() error { _, err := IsActive(ctx, service, opts); return err },
+		"IsEnabled":  func() error { _, err := IsEnabled(ctx, service, opts); return err },
+		"IsMasked":   func() error { _, err := IsMasked(ctx, service, opts); return err },
+		"RcVar":      func() error { _, err := RcVar(ctx, service, opts); return err },
+		"ScriptPath": func() error { _, err := ScriptPath(service, opts); return err },
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			if err := call(); !errors.Is(err, ErrInvalidServiceName) {
+				t.Fatalf("error = %v, want ErrInvalidServiceName", err)
+			}
+		})
 	}
 }
